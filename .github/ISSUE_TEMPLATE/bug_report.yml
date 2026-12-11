@@ -1,0 +1,95 @@
+# SPDX-FileCopyrightText: 2026 Daniel Gardiner
+# SPDX-License-Identifier: Apache-2.0
+
+name: Bug report
+description: Something behaves differently from the documented contract.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please redact account ids, ARNs, internal hostnames and anything
+        customer-identifying before you paste. `123456789012` and
+        `example.com` are the placeholders used throughout this repository.
+
+        If the problem has security impact, do not file it here. Use
+        **Security → Advisories → Report a vulnerability** instead, as
+        described in `SECURITY.md`.
+
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you expected, and what you got instead.
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: How to reproduce
+      description: >
+        The smallest configuration that shows it. If it is a decision-engine
+        issue, the fastest reproduction is usually a fixture plus the local
+        harness, which needs no AWS account.
+      placeholder: |
+        cd src/poller
+        python -m surge_guard.cli --fixture fixtures/insurtech_cat_hail_spike.json --now 2026-12-10T15:00:00Z
+      render: shell
+    validations:
+      required: true
+
+  - type: textarea
+    id: config
+    attributes:
+      label: Relevant module configuration
+      description: The guardrail inputs in play. Redact identifiers.
+      placeholder: |
+        min_capacity            = 3
+        max_capacity_ceiling    = 18
+        cooldown_minutes        = 45
+        require_manual_approval = true
+        adapter_mode            = "FIXTURE_REPLAY"
+      render: terraform
+
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: Terraform, AWS provider, module version or commit, and Python if the worker is involved.
+      placeholder: "terraform 1.16.1, aws 6.4.0, module v0.1.0, python 3.13"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Control plane (Terraform resources)
+        - Decision engine (thresholds, cooldown, hysteresis, ceiling)
+        - Signal adapter (OFFICIAL_API / WEBHOOK_RELAY / FIXTURE_REPLAY)
+        - Audit trail or record integrity
+        - Failure handling (retries, DLQ, circuit breaker)
+        - IAM, KMS or Object Lock
+        - Documentation
+        - Not sure
+    validations:
+      required: true
+
+  - type: textarea
+    id: verification
+    attributes:
+      label: Verification output
+      description: Output of `make verify`, or the failing test, if you ran it.
+      render: shell
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before filing
+      options:
+        - label: I removed account ids, ARNs, endpoints and any customer data.
+          required: true
+        - label: I checked `docs/limitations.md`, in case this is a documented limitation.
+          required: true

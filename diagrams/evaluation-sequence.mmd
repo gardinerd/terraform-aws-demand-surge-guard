@@ -1,0 +1,38 @@
+%% SPDX-FileCopyrightText: 2026 Daniel Gardiner
+%% SPDX-License-Identifier: Apache-2.0
+sequenceDiagram
+    autonumber
+    participant EB as EventBridge
+    participant W as Poller worker
+    participant SSM as SSM Parameter Store
+    participant SIG as Signal adapter
+    participant S3 as Audit bucket (Object Lock)
+    participant SNS as SNS topic
+    participant SQS as DLQ
+
+    EB->>W: scheduled invocation
+    W->>SSM: GetParameter (policy document, decrypt with CMK)
+    W->>W: validate policy, reject contradicting env vars
+    W->>SSM: GetParameter (live readiness setpoint)
+    opt guard mode is enabled
+        W->>W: hold the ceiling on the target, refuse to arm on a conflict
+    end
+    loop for each watchlist entry
+        W->>S3: GetObject state/policy=.../<watch>.json
+        W->>SIG: fetch observation (retry transient only)
+        SIG-->>W: index series or explicit indices
+        W->>W: normalise, then decide (pure function)
+        alt bounded action permitted
+            W->>SSM: PutParameter (capacity, re-checked against ceiling)
+        end
+        W->>S3: PutObject audit/... (record + SHA-256, SSE-KMS)
+        opt decision is notable
+            W->>SNS: Publish (approval request, state change or alert)
+        end
+        W->>S3: PutObject state/... (new decision state)
+        W->>W: emit one JSON log line (feeds metric filters)
+    end
+    opt any watch failed persistently
+        W->>SQS: SendMessage (failure context + audit key)
+    end
+    W-->>EB: summary

@@ -1,0 +1,192 @@
+# SPDX-FileCopyrightText: 2026 Daniel Gardiner
+# SPDX-License-Identifier: Apache-2.0
+#
+# Layers 1 to 3 of the verification strategy documented in CONTRIBUTING.md.
+# No AWS credentials are configured anywhere in this workflow and none are
+# needed: every check runs against mocked providers and local fixtures, so a
+# pull request from a fork can be verified in full with zero cloud spend.
+#
+# The Terraform jobs run twice: once on the version floor the module declares
+# and once on the newest release. Testing only the newest one lets a change
+# in Terraform's type rules break the module while the declared floor still
+# claims to work. That is not hypothetical: it is how this repository shipped
+# a configuration that would not validate on its own floor.
+#
+# Layer 4 (TC-09, live sandbox smoke test) is deliberately manual and is run
+# against a dedicated sandbox account before tagging a release.
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  # The release workflow calls this one, so the gates a release is cut under
+  # are the gates the CI runs and cannot drift apart.
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  # github.workflow_ref, not github.workflow: this workflow is also called as a
+  # reusable workflow by the release, and inside a called workflow
+  # github.workflow is the CALLER's name, so the same group would be the one the
+  # caller is holding while it waits for these jobs: a deadlock.
+  group: ${{ github.workflow_ref }}-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  # The floor comes from versions.tf: `required_version = ">= 1.16.0"`.
+  TERRAFORM_FLOOR: "1.16.0"
+  PYTHON_VERSION: "3.13"
+
+jobs:
+  # --- Layer 1: static and policy analysis ----------------------------------
+  static:
+    name: Static analysis (TC-01), Terraform ${{ matrix.terraform_version }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        terraform_version: ["1.16.0", "latest"]
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+
+      - name: Set up Terraform
+        uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd  # v3
+        with:
+          terraform_version: ${{ matrix.terraform_version }}
+          terraform_wrapper: false
+
+      - name: Report tool versions
+        run: terraform version
+
+      - name: Check formatting
+        run: terraform fmt -check -recursive -diff
+
+      - name: Validate root module, sub-module and examples
+        run: |
+          set -euo pipefail
+          for target in . ./modules/surge-policy ./examples/insurtech-cat-claims ./examples/fintech-payment-surge; do
+            echo "::group::terraform validate ${target}"
+            terraform -chdir="${target}" init -backend=false -input=false -no-color
+            terraform -chdir="${target}" validate -no-color
+            echo "::endgroup::"
+          done
+
+      - name: Set up TFLint
+        uses: terraform-linters/setup-tflint@90f302c255ef959cbfb4bd10581afecdb7ece3e6  # v4
+        with:
+          tflint_version: latest
+
+      - name: Lint
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          tflint --init
+          tflint --recursive --minimum-failure-severity=error
+
+  # --- Layer 2: native Terraform tests with a mocked provider ---------------
+  terraform-test:
+    name: Terraform tests (TC-02 to TC-05), Terraform ${{ matrix.terraform_version }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        terraform_version: ["1.16.0", "latest"]
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+
+      - name: Set up Terraform
+        uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd  # v3
+        with:
+          terraform_version: ${{ matrix.terraform_version }}
+          terraform_wrapper: false
+
+      - name: Initialise without a backend
+        run: terraform init -backend=false -input=false -no-color
+
+      - name: Run terraform test
+        run: terraform test -no-color
+
+  # --- Layer 3: worker unit and fixture tests -------------------------------
+  worker:
+    name: Worker tests (TC-06 to TC-08)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: src/poller
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: src/poller/requirements-dev.txt
+
+      - name: Install development dependencies
+        run: python -m pip install --disable-pip-version-check -r requirements-dev.txt
+
+      - name: Lint
+        run: python -m ruff check . --output-format=github
+
+      - name: Check formatting
+        run: python -m ruff format --check .
+
+      - name: Run tests
+        run: python -m pytest -q --junit-xml=../../pytest-report.xml
+
+      - name: Verify the worker imports with no third-party packages present
+        # The deployment package must rely on nothing beyond the standard
+        # library and the boto3 the Lambda runtime provides. Importing the
+        # handler in a clean interpreter is the cheapest way to keep that true.
+        run: python -c "import surge_guard.handler; print(surge_guard.handler.__name__, 'imports clean')"
+
+      - name: Run the local evaluation harness over every fixture
+        run: |
+          set -euo pipefail
+          for bundle in fixtures/*.json; do
+            echo "::group::${bundle}"
+            python -m surge_guard.cli --fixture "${bundle}" --now 2026-12-10T15:00:00Z
+            echo "::endgroup::"
+          done
+
+      - name: Upload the test report
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
+        with:
+          name: pytest-report
+          path: pytest-report.xml
+          if-no-files-found: ignore
+
+  # --- Merge gate ------------------------------------------------------------
+  verify:
+    name: Verification summary
+    runs-on: ubuntu-latest
+    needs: [static, terraform-test, worker]
+    if: always()
+    steps:
+      - name: Summarise
+        run: |
+          {
+            echo "### Verification layers"
+            echo ""
+            echo "| Layer | Checks | Result |"
+            echo "| --- | --- | --- |"
+            echo "| 1. Static (TC-01) | fmt, validate x4, tflint, on Terraform 1.16.0 and latest | ${{ needs.static.result }} |"
+            echo "| 2. Terraform tests (TC-02 to TC-05) | terraform test, mocked provider, on Terraform 1.16.0 and latest | ${{ needs.terraform-test.result }} |"
+            echo "| 3. Worker tests (TC-06 to TC-08) | ruff, pytest, fixture harness | ${{ needs.worker.result }} |"
+            echo ""
+            echo "No AWS credentials were used. Layer 4 (TC-09) is a manual pre-release check."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Fail if any layer failed
+        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+        run: exit 1

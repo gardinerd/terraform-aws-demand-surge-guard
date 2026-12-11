@@ -1,0 +1,20 @@
+%% SPDX-FileCopyrightText: 2026 Daniel Gardiner
+%% SPDX-License-Identifier: Apache-2.0
+stateDiagram-v2
+    [*] --> Normal
+
+    Normal --> Normal: index below threshold<br/>HOLD / below_threshold
+    Normal --> Surging: spike and no cooldown<br/>WARM_STAGE or APPROVAL_REQUIRED
+    Normal --> Breaker: consecutive failures reach threshold<br/>ERROR / circuit_breaker_open
+
+    Surging --> Cooling: spike inside cooldown<br/>COOLDOWN_ACTIVE
+    Surging --> Surging: still above release threshold<br/>HOLD / surge_sustained_hysteresis
+    Surging --> Surging: same capacity already applied<br/>HOLD / already_at_desired_capacity
+    Surging --> Normal: index below release threshold<br/>HOLD / surge_released
+    Surging --> Breaker: consecutive failures reach threshold
+
+    Cooling --> Surging: cooldown expired, still spiking
+    Cooling --> Normal: cooldown expired, signal receded
+
+    Breaker --> Normal: a fetch succeeds<br/>counter reset to zero
+    Breaker --> Breaker: still failing<br/>mutations remain blocked

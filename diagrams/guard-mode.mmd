@@ -1,0 +1,19 @@
+%% SPDX-FileCopyrightText: 2026 Daniel Gardiner
+%% SPDX-License-Identifier: Apache-2.0
+flowchart TD
+    START(["Every evaluation cycle"]) --> SETP{"Live setpoint above<br/>the ceiling?"}
+
+    SETP -- "yes" --> FIXSET["Write the setpoint back to the ceiling<br/>guard_setpoint_corrected"]
+    SETP -- "no" --> DESC{"Target readable?"}
+    FIXSET --> DESC
+
+    DESC -- "no" --> REFUSE["Do not act.<br/>Record the reason and raise an alarm"]
+    DESC -- "yes" --> POL{"Another scaling policy<br/>on the target?"}
+
+    POL -- "yes" --> REFUSE
+    POL -- "no" --> BOUND{"Target maximum above<br/>the ceiling?"}
+
+    BOUND -- "no" --> ARMED["guard_armed<br/>Nothing to do"]
+    BOUND -- "yes" --> REG["Register the target<br/>MaxCapacity = ceiling<br/>MinCapacity lowered only if it is above<br/>guard_ceiling_enforced"]
+
+    REFUSE --> WHY["guard_conflicting_scaler · guard_target_missing<br/>guard_describe_failed · guard_malformed_target<br/>The target is left exactly as it was."]

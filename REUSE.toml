@@ -1,0 +1,37 @@
+# SPDX-FileCopyrightText: 2026 Daniel Gardiner
+# SPDX-License-Identifier: Apache-2.0
+#
+# REUSE annotations for the files that cannot carry an SPDX header of their
+# own. A binary has nowhere to put one, and JSON has no comment syntax.
+#
+# Every other file in this repository carries its own
+# `SPDX-FileCopyrightText` and `SPDX-License-Identifier` tags. See
+# CONTRIBUTING.md.
+
+version = 1
+SPDX-PackageName = "terraform-aws-demand-surge-guard"
+SPDX-PackageSupplier = "Daniel Gardiner"
+SPDX-PackageDownloadLocation = "https://github.com/your-org/terraform-aws-demand-surge-guard"
+
+# Rendered diagrams and the hero image. They are build artefacts of files
+# that do carry headers.
+[[annotations]]
+path = ["**/*.png", "**/*.jpg"]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 Daniel Gardiner"
+SPDX-License-Identifier = "Apache-2.0"
+
+# JSON, which has no comment syntax. The fixtures are inputs the worker
+# replays, and the Mermaid configuration is read by `make diagrams`.
+[[annotations]]
+path = ["**/*.json"]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 Daniel Gardiner"
+SPDX-License-Identifier = "Apache-2.0"
+
+# The licence text itself.
+[[annotations]]
+path = ["LICENSE"]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 Daniel Gardiner"
+SPDX-License-Identifier = "Apache-2.0"

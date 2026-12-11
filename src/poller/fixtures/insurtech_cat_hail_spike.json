@@ -1,0 +1,50 @@
+{
+  "schema_version": "1.0",
+  "description": "Severe hail and flooding across southern Ontario. Catastrophe claim interest triples inside a week while general claim-filing interest rises more slowly, which is the pattern that precedes a claims queue backing up (TC-06b).",
+  "policy": {
+    "name": "default",
+    "vertical": "insurtech",
+    "min_capacity": 3,
+    "max_capacity_ceiling": 18,
+    "cooldown_minutes": 45,
+    "surge_delta_ratio": 1.6,
+    "hysteresis_release_ratio": 0.75,
+    "require_manual_approval": true,
+    "max_retries": 3,
+    "circuit_breaker_threshold": 4,
+    "watchlist": [
+      {
+        "name": "cat_hail_flood",
+        "keywords": ["hail damage claim", "flood damage claim", "roof damage insurance"],
+        "geo": "CA-ON",
+        "window": "now_7d",
+        "baseline_index": 34,
+        "spike_threshold": 70
+      },
+      {
+        "name": "claim_filing_intent",
+        "keywords": ["how to file a claim", "insurance adjuster wait"],
+        "geo": "CA-ON",
+        "window": "now_7d",
+        "baseline_index": 28,
+        "spike_threshold": 65
+      }
+    ]
+  },
+  "observations": [
+    {
+      "name": "cat_hail_flood",
+      "geo": "CA-ON",
+      "window": "now_7d",
+      "observed_at_utc": "2026-12-10T15:00:00Z",
+      "series": [31, 29, 34, 33, 88]
+    },
+    {
+      "name": "claim_filing_intent",
+      "geo": "CA-ON",
+      "window": "now_7d",
+      "observed_at_utc": "2026-12-10T15:00:00Z",
+      "series": [27, 26, 29, 28, 41]
+    }
+  ]
+}

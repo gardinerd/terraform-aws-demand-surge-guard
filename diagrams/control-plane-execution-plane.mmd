@@ -1,0 +1,31 @@
+%% SPDX-FileCopyrightText: 2026 Daniel Gardiner
+%% SPDX-License-Identifier: Apache-2.0
+flowchart LR
+    subgraph Terraform["Control plane - Terraform, reviewed and versioned"]
+        direction TB
+        V["variables.tf<br/>validation blocks"]
+        P["modules/surge-policy<br/>resolved policy document"]
+        K["KMS CMK, IAM role & policies"]
+        A["Audit bucket: Object Lock,<br/>versioning, SSE-KMS, BPA"]
+        G["guardrails.tf<br/>metric filters, alarms, budget, checks"]
+        S["EventBridge schedule"]
+        C["SSM SecureString<br/>policy document"]
+        V --> P --> C
+        P --> K
+        P --> G
+    end
+
+    subgraph Worker["Execution plane - one scheduled evaluation at a time"]
+        direction TB
+        L["config.py<br/>load + consistency check"]
+        D["decision.py<br/>pure decision function"]
+        W["audit.py<br/>seal + write record"]
+        X["actions.py<br/>bounded setpoint write"]
+        L --> D --> W --> X
+    end
+
+    C -. "authoritative policy" .-> L
+    K -. "scoped credentials" .-> Worker
+    S -. "invocation" .-> Worker
+    A -. "write-only, append-only" .-> W
+    G -. "observes structured logs" .-> Worker

@@ -1,0 +1,36 @@
+# SPDX-FileCopyrightText: 2026 Daniel Gardiner
+# SPDX-License-Identifier: Apache-2.0
+#
+# Hybrid post-quantum TLS for the poller worker.
+#
+# The AL2023 base image behind the Lambda Python runtimes ships OpenSSL 3.5,
+# which understands the X25519MLKEM768 hybrid key exchange. The system crypto
+# policy in /etc/crypto-policies restricts the offered groups to the classical
+# ones, so a function negotiates x25519 even though its OpenSSL could do
+# better.
+#
+# This configuration reuses the system policy verbatim and widens only the
+# group list. The classical groups stay in the list, so a peer that does not
+# support the hybrid still gets a working handshake, and an OpenSSL that does
+# not know the hybrid group ignores it rather than failing the handshake.
+#
+# The .include is the whole point: it carries over the AL2023 cipher string,
+# the TLS version floor and ceiling and the signature algorithms. Replacing
+# the system configuration outright would relax all of those, which is why
+# this file is not a copy of the policy but an override of one setting in it.
+#
+# Verified against the public.ecr.aws/lambda/python:3.13 base image: the
+# ClientHello grows from 517 to 1505 bytes and offers X25519MLKEM768 ahead of
+# x25519 and secp256r1, with an identical cipher list either way.
+
+openssl_conf = openssl_init
+
+[openssl_init]
+ssl_conf = ssl_module
+
+[ssl_module]
+system_default = crypto_policy
+
+[crypto_policy]
+.include = /etc/crypto-policies/back-ends/opensslcnf.config
+Groups = *X25519MLKEM768:*X25519:*secp256r1:*secp384r1:*secp521r1

@@ -1,0 +1,35 @@
+{
+  "schema_version": "1.0",
+  "description": "A signal large enough that the unbounded capacity request exceeds max_capacity_ceiling. The expected behaviour is a decision that applies the ceiling and records clamped_to_ceiling = true, never the requested value (TC-07).",
+  "policy": {
+    "name": "default",
+    "vertical": "insurtech",
+    "min_capacity": 2,
+    "max_capacity_ceiling": 10,
+    "cooldown_minutes": 30,
+    "surge_delta_ratio": 1.5,
+    "hysteresis_release_ratio": 0.8,
+    "require_manual_approval": false,
+    "max_retries": 2,
+    "circuit_breaker_threshold": 3,
+    "watchlist": [
+      {
+        "name": "cat_hail_flood",
+        "keywords": ["hail damage claim", "flood damage claim"],
+        "geo": "CA-ON",
+        "window": "now_1d",
+        "baseline_index": 12,
+        "spike_threshold": 40
+      }
+    ]
+  },
+  "observations": [
+    {
+      "name": "cat_hail_flood",
+      "geo": "CA-ON",
+      "window": "now_1d",
+      "observed_at_utc": "2026-12-10T15:00:00Z",
+      "series": [12, 11, 13, 12, 95]
+    }
+  ]
+}

@@ -1,0 +1,59 @@
+# SPDX-FileCopyrightText: 2026 Daniel Gardiner
+# SPDX-License-Identifier: Apache-2.0
+#
+# CodeQL over the module's own code: the Python that drives the demand poller
+# and the workflows themselves. The analysis runs on every push and pull
+# request to main, and once a week on its own, so a finding in a dependency
+# surfaces without a change here.
+#
+# The Terraform is not in the matrix because the CodeQL CLI the pinned action
+# ships (2.27.6) has no Terraform extractor: naming it fails the job with
+# "Did not recognize the following languages: terraform" before anything is
+# analysed. The module's own language is covered by the static layer instead
+# (terraform fmt, validate and tflint); provider-specific rules would need
+# tflint's AWS ruleset, which CI leaves off so that it needs no network.
+#
+# The actions are pinned by commit: a tag can be moved, a commit cannot.
+#
+name: CodeQL
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: '37 3 * * 1'
+
+permissions:
+  contents: read
+  security-events: write
+  actions: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  analyze:
+    name: Analyze ${{ matrix.language }}
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [python, actions]
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@24c54180a607b1449ed407dd24f251e4e9147c8d  # v4
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: none
+
+      - name: Perform CodeQL analysis
+        uses: github/codeql-action/analyze@24c54180a607b1449ed407dd24f251e4e9147c8d  # v4
+        with:
+          category: "/language:${{ matrix.language }}"
