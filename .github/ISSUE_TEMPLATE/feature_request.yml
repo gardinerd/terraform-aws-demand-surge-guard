@@ -1,0 +1,53 @@
+# SPDX-FileCopyrightText: 2026 Daniel Gardiner
+# SPDX-License-Identifier: Apache-2.0
+
+name: Feature request
+description: Propose a capability or a change to a default.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        The scope boundaries and known limitations in `docs/limitations.md` are
+        worth a look first. Some things are deliberately out of scope rather
+        than missing.
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: What are you trying to do that you cannot do today?
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What you have in mind
+      description: >
+        A sketch of the interface is more useful than a description. If it adds
+        an input, show the variable; if it adds a decision, say what the audit
+        record should look like.
+    validations:
+      required: true
+
+  - type: dropdown
+    id: safety
+    attributes:
+      label: Does this widen what the module can do on its own?
+      description: >
+        Anything that lets the worker act more often, act with less review, or
+        act on more resources needs a stronger case and a test.
+      options:
+        - "No: it is read-only, or it narrows behaviour"
+        - "Yes: it would let the worker act more often or with less review"
+        - "Yes: it would need new IAM permissions"
+        - Not sure
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives you considered
+      description: Including whether this could live in your own configuration rather than in the module.

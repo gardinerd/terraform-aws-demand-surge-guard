@@ -1,0 +1,25 @@
+%% SPDX-FileCopyrightText: 2026 Daniel Gardiner
+%% SPDX-License-Identifier: Apache-2.0
+flowchart TD
+    FETCH["adapter.fetch(entry)"] --> KIND{"failure kind?"}
+    KIND -- "success" --> RESET["consecutive_errors = 0<br/>evaluate normally"]
+    KIND -- "transient<br/>429, 5xx, timeout, network" --> BUDGET{"retries left?"}
+    KIND -- "permanent<br/>4xx, bad payload, bad signature" --> ERR
+    BUDGET -- "yes" --> WAIT["sleep(base * 2^n * jitter)"] --> FETCH
+    BUDGET -- "no" --> ERR["error_evaluation()<br/>consecutive_errors += 1"]
+
+    ERR --> TRIP{"counter >= circuit_breaker_threshold?"}
+    TRIP -- "no" --> REC1["ERROR record, severity WARNING"]
+    TRIP -- "yes" --> REC2["ERROR record, reason circuit_breaker_open,<br/>severity HIGH, mutations blocked"]
+
+    REC1 --> AUD["PutObject audit record"]
+    REC2 --> AUD
+    AUD --> DLQ[("SendMessage to KMS-encrypted DLQ")]
+    DLQ --> SNS["Publish alert"]
+    DLQ --> AL1["Alarm: DLQ not empty"]
+    REC2 --> AL2["Alarm: CircuitBreakerOpen"]
+    REC1 --> AL3["Alarm: DecisionErrors"]
+
+    APPLY["applier.apply(capacity)"] --> AKIND{"failure kind?"}
+    AKIND -- "throttled" --> ARETRY["retry with jitter"] --> APPLY
+    AKIND -- "denied, invalid,<br/>guardrail violation" --> ERR

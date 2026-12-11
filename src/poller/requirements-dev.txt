@@ -1,0 +1,8 @@
+# SPDX-FileCopyrightText: 2026 Daniel Gardiner
+# SPDX-License-Identifier: Apache-2.0
+#
+# Development and CI dependencies only. The worker itself imports nothing
+# outside the standard library and the boto3 that the Lambda Python runtime
+# already provides, which is why there is no requirements.txt beside this file.
+pytest~=8.3
+ruff~=0.8

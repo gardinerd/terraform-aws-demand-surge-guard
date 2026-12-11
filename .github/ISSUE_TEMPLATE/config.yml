@@ -1,0 +1,17 @@
+# SPDX-FileCopyrightText: 2026 Daniel Gardiner
+# SPDX-License-Identifier: Apache-2.0
+
+blank_issues_enabled: true
+contact_links:
+  - name: Security vulnerability
+    url: https://github.com/your-org/terraform-aws-demand-surge-guard/security/advisories/new
+    about: Report privately instead of opening an issue. See SECURITY.md.
+  - name: Architecture and design decisions
+    url: https://github.com/your-org/terraform-aws-demand-surge-guard/blob/main/docs/architecture.md
+    about: How the module is put together, before filing a design question.
+  - name: Decision engine behaviour
+    url: https://github.com/your-org/terraform-aws-demand-surge-guard/blob/main/docs/decisions.md
+    about: The decision table and state machine, before filing a behaviour bug.
+  - name: Known limitations
+    url: https://github.com/your-org/terraform-aws-demand-surge-guard/blob/main/docs/limitations.md
+    about: What the module deliberately does not do, and its known constraints.

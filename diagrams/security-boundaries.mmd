@@ -1,0 +1,35 @@
+%% SPDX-FileCopyrightText: 2026 Daniel Gardiner
+%% SPDX-License-Identifier: Apache-2.0
+flowchart TB
+    subgraph Internet["Untrusted - public internet"]
+        API["Trend API / internal relay"]
+    end
+
+    subgraph Account["AWS account"]
+        subgraph Exec["Execution identity: one role, resource-scoped"]
+            L["Poller worker"]
+        end
+        subgraph Data["Encrypted data plane - module CMK"]
+            B[("Audit bucket<br/>Object Lock + versioning")]
+            Q[("SQS DLQ")]
+            T["SNS topic"]
+            LG["CloudWatch log group"]
+            C["SSM SecureString policy"]
+            R["SSM readiness setpoint"]
+        end
+        subgraph Ops["Operators"]
+            H["On-call / approver"]
+            BG["Break-glass admin"]
+        end
+    end
+
+    API -- "HTTPS, TLS 1.2+,<br/>aggregate indices only, zero PII" --> L
+    L -- "PutObject audit/*, state/*<br/>no delete, no retention control" --> B
+    L -- "SendMessage" --> Q
+    L -- "Publish" --> T
+    L -- "PutLogEvents" --> LG
+    C -- "GetParameter, decrypt" --> L
+    L -- "PutParameter, bounded" --> R
+    T --> H
+    B -- "GetObject, verify sha256" --> H
+    BG -. "GOVERNANCE bypass only,<br/>denied entirely in COMPLIANCE mode" .-> B

@@ -1,0 +1,48 @@
+{
+  "schema_version": "1.0",
+  "description": "Drill bundle: one watch whose upstream fails transiently on every attempt, alongside one healthy watch. Exercises retry with jittered backoff, DLQ routing, the ERROR audit record and the consecutive-error counter that feeds the circuit breaker (TC-07).",
+  "policy": {
+    "name": "default",
+    "vertical": "custom",
+    "min_capacity": 2,
+    "max_capacity_ceiling": 10,
+    "cooldown_minutes": 30,
+    "surge_delta_ratio": 1.5,
+    "hysteresis_release_ratio": 0.8,
+    "require_manual_approval": true,
+    "max_retries": 2,
+    "circuit_breaker_threshold": 3,
+    "watchlist": [
+      {
+        "name": "unreachable_signal",
+        "keywords": ["unreachable"],
+        "geo": "US",
+        "window": "now_7d",
+        "baseline_index": 30,
+        "spike_threshold": 60
+      },
+      {
+        "name": "healthy_signal",
+        "keywords": ["healthy"],
+        "geo": "US",
+        "window": "now_7d",
+        "baseline_index": 30,
+        "spike_threshold": 60
+      }
+    ]
+  },
+  "observations": [
+    {
+      "name": "unreachable_signal",
+      "error": "transient",
+      "message": "simulated upstream HTTP 503 from the trend endpoint"
+    },
+    {
+      "name": "healthy_signal",
+      "geo": "US",
+      "window": "now_7d",
+      "observed_at_utc": "2026-12-10T15:00:00Z",
+      "series": [28, 31, 29, 30, 32]
+    }
+  ]
+}

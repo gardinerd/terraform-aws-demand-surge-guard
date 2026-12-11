@@ -1,0 +1,10 @@
+%% SPDX-FileCopyrightText: 2026 Daniel Gardiner
+%% SPDX-License-Identifier: Apache-2.0
+flowchart LR
+    E["Evaluation result"] --> REC["build_record()<br/>12 required fields + action + guardrails"]
+    REC --> CAN["canonical_json()<br/>sorted keys, compact, UTF-8,<br/>floats rounded to 6 dp"]
+    CAN --> DIG["sha256 hex digest"]
+    DIG --> ENV["Envelope:<br/>record + sha256 +<br/>digest_algorithm + canonical_form"]
+    ENV --> PUT["PutObject<br/>SSE-KMS + ChecksumSHA256 +<br/>record-sha256 metadata"]
+    PUT --> LOCK[("Object Lock default retention<br/>applies automatically")]
+    LOCK --> VER["Auditor: GetObject,<br/>recompute sha256 of record,<br/>compare to envelope"]

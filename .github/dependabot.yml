@@ -1,0 +1,28 @@
+# SPDX-FileCopyrightText: 2026 Daniel Gardiner
+# SPDX-License-Identifier: Apache-2.0
+#
+# The module itself pins provider ranges in versions.tf and has no runtime
+# dependencies, so there is nothing for Dependabot to bump there. What it does
+# watch is the CI toolchain: a stale action or linter is the realistic supply
+# chain risk in a repository like this one.
+
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    labels: ["dependencies", "ci"]
+    commit-message:
+      prefix: "ci"
+
+  - package-ecosystem: pip
+    directory: /src/poller
+    schedule:
+      interval: weekly
+    labels: ["dependencies", "worker"]
+    commit-message:
+      prefix: "chore"
+    # Development and CI tooling only; the deployment package ships neither.
+    allow:
+      - dependency-type: all

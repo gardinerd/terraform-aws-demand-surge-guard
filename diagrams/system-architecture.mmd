@@ -1,0 +1,31 @@
+%% SPDX-FileCopyrightText: 2026 Daniel Gardiner
+%% SPDX-License-Identifier: Apache-2.0
+flowchart TD
+    subgraph ControlPlane["Terraform Control Plane"]
+        TF["Root + surge-policy Module"]
+        IAM["Least-Privilege IAM & CMK"]
+        AUDIT_CFG["S3 Object Lock & Alarms"]
+        TF --> IAM
+        TF --> AUDIT_CFG
+    end
+
+    subgraph RuntimePlane["AWS Surge Readiness Runtime Plane"]
+        SCHED["EventBridge Schedule"] --> POLLER["Poller Worker (Lambda)"]
+        ADAPTER["Signal Adapter<br/>(OFFICIAL_API | WEBHOOK_RELAY | FIXTURE_REPLAY)"]
+        POLLER <--> ADAPTER
+        POLLER --> EVAL{"Threshold, Cooldown &<br/>Ceiling Check"}
+
+        EVAL -- "Below Threshold / Cooldown" --> AUDIT_LOG[("S3 Object Lock<br/>Audit Trail")]
+        EVAL -- "Spike + Manual Approval" --> SNS_APP["SNS Approval / Alert Topic"]
+        EVAL -- "Spike + Auto Bounded" --> TARGET["Readiness Setpoint / Scaling Hook<br/>(Capped &lt;= max_capacity_ceiling)"]
+
+        POLLER -- "Transient / Adapter Failure" --> RETRY["Retry + Jitter"]
+        RETRY -- "Exhausted" --> DLQ[("KMS-Encrypted SQS DLQ")]
+        DLQ --> CW["CloudWatch Alarm & SNS Alert"]
+        TARGET --> AUDIT_LOG
+        SNS_APP --> AUDIT_LOG
+    end
+
+    IAM -. "Scoped Permissions & KMS" .-> RuntimePlane
+    AUDIT_CFG -. "Retention & Thresholds" .-> AUDIT_LOG
+    AUDIT_CFG -. "Retention & Thresholds" .-> CW

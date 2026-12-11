@@ -1,0 +1,50 @@
+{
+  "schema_version": "1.0",
+  "description": "A rate announcement lands and payment-anxiety searches jump nationally. Support queues and payment-status endpoints are the pressure points, not the ledger itself (TC-06b).",
+  "policy": {
+    "name": "default",
+    "vertical": "fintech",
+    "min_capacity": 4,
+    "max_capacity_ceiling": 24,
+    "cooldown_minutes": 20,
+    "surge_delta_ratio": 1.5,
+    "hysteresis_release_ratio": 0.8,
+    "require_manual_approval": false,
+    "max_retries": 3,
+    "circuit_breaker_threshold": 5,
+    "watchlist": [
+      {
+        "name": "payment_delay_intent",
+        "keywords": ["transfer not arrived", "payment pending", "wire delayed"],
+        "geo": "US",
+        "window": "now_1d",
+        "baseline_index": 40,
+        "spike_threshold": 75
+      },
+      {
+        "name": "rate_volatility_intent",
+        "keywords": ["interest rate change", "mortgage rate today"],
+        "geo": "US",
+        "window": "now_1d",
+        "baseline_index": 45,
+        "spike_threshold": 80
+      }
+    ]
+  },
+  "observations": [
+    {
+      "name": "payment_delay_intent",
+      "geo": "US",
+      "window": "now_1d",
+      "observed_at_utc": "2026-12-10T15:00:00Z",
+      "series": [38, 41, 39, 40, 86]
+    },
+    {
+      "name": "rate_volatility_intent",
+      "geo": "US",
+      "window": "now_1d",
+      "observed_at_utc": "2026-12-10T15:00:00Z",
+      "series": [44, 46, 45, 43, 91]
+    }
+  ]
+}
